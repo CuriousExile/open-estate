@@ -171,13 +171,20 @@ function toFullInput(listing: Listing): Input {
   };
 }
 
-/** What the pipeline must store for l: l with this run's provenance. */
-const enriched = (listing: Listing): Listing => ({
-  ...listing,
-  source: SOURCE,
-  lastImportedAt: NOW.toISOString(),
-  lastRunId: RUN_ID,
-});
+/**
+ * What the pipeline must store for l: l with this run's provenance. An empty `contact: {}` is
+ * omitted, as the import merge drops objects without any field (`mergeImport`, Req 12.6).
+ */
+const enriched = (listing: Listing): Listing => {
+  const { contact, ...rest } = listing;
+  return {
+    ...rest,
+    ...(contact !== undefined && Object.keys(contact).length > 0 && { contact }),
+    source: SOURCE,
+    lastImportedAt: NOW.toISOString(),
+    lastRunId: RUN_ID,
+  };
+};
 
 function setup() {
   const store = new InMemoryImportStore({ clock: () => NOW.getTime() });
