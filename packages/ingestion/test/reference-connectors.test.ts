@@ -13,8 +13,8 @@ import {
 } from '@open-estate/ingestion';
 import { createFakeSecrets } from './support/fake-secrets';
 
-const DB_PASSWORD = 'fake-test-only-db-canary';
-const API_TOKEN = 'fake-test-only-api-canary';
+const DB_CANARY = 'fake-test-only-db-canary';
+const API_CANARY = 'fake-test-only-api-canary';
 
 const mapping = {
   fields: {
@@ -112,7 +112,7 @@ describe('relational-db connector', () => {
         host: 'db.internal',
         port: 5432,
         username: 'reader',
-        password: DB_PASSWORD,
+        password: DB_CANARY,
         dbname: 'estate',
       }),
     });
@@ -151,7 +151,7 @@ describe('relational-db connector', () => {
     ]);
     expect(queries[2]?.values).toEqual([true, 2, 2]);
     expect(ended).toBe(true);
-    expect(lines.join('\n')).not.toContain(DB_PASSWORD);
+    expect(lines.join('\n')).not.toContain(DB_CANARY);
   });
 
   it('rejects non-SELECT queries before initialize', async () => {
@@ -191,7 +191,7 @@ describe('external-api connector', () => {
       const cursor = new URL(url).searchParams.get('cursor') ?? 'first';
       return { ok: true, status: 200, json: async () => pages[cursor] };
     };
-    const secrets = createFakeSecrets({ 'oe/partner-api': API_TOKEN });
+    const secrets = createFakeSecrets({ 'oe/partner-api': API_CANARY });
 
     const { summary, emitted, lines } = await run(
       {
@@ -217,8 +217,8 @@ describe('external-api connector', () => {
       'https://api.partner.example/v1/listings?status=active',
       'https://api.partner.example/v1/listings?status=active&cursor=c2',
     ]);
-    expect(requests[0]?.headers['Authorization']).toBe(`Bearer ${API_TOKEN}`);
-    expect(lines.join('\n')).not.toContain(API_TOKEN);
+    expect(requests[0]?.headers['Authorization']).toBe(`Bearer ${API_CANARY}`);
+    expect(lines.join('\n')).not.toContain(API_CANARY);
   });
 
   it('rejects non-https endpoints', async () => {
