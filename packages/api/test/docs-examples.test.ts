@@ -24,13 +24,45 @@ const requests = blocksByName(blocks, 'request');
 const heads = blocksByName(blocks, 'head');
 const responses = blocksByName(blocks, 'response');
 
-async function run(block: TaggedBlock) {
+// Paging tokens are opaque, so the docs show PAGE_TOKEN_PLACEHOLDER instead of a long base64 value.
+// The real token of the first-page `search` example is passed to later examples as ${PAGE_TOKEN}.
+const PAGE_TOKEN_PLACEHOLDER = '<opaque page token>';
+let firstPageToken: Promise<string> | undefined;
+
+async function pageToken(): Promise<string> {
+  firstPageToken ??= (async () => {
+    const { response } = await send(requests.get('search') as TaggedBlock, DOC_VARS);
+    const token = (JSON.parse(response.body) as { nextPageToken?: unknown }).nextPageToken;
+    if (typeof token !== 'string') throw new Error('the search example has no nextPageToken');
+    return token;
+  })();
+  return firstPageToken;
+}
+
+async function send(block: TaggedBlock, vars: Readonly<Record<string, string>>) {
   const { mode, repeat } = exampleOptions(block.flags);
   const handler: ListingsHandler = docApiHandler(docReadModel(mode));
-  const request = toListingsRequest(parseCurl(block.content, DOC_VARS));
+  const request = toListingsRequest(parseCurl(block.content, vars));
   let response = await handler(request);
   for (let i = 1; i < repeat; i++) response = await handler(request);
   return { request, response };
+}
+
+async function run(block: TaggedBlock) {
+  const vars = block.content.includes('${PAGE_TOKEN}')
+    ? { ...DOC_VARS, PAGE_TOKEN: await pageToken() }
+    : DOC_VARS;
+  return send(block, vars);
+}
+
+/** The handler's body, with a real paging token replaced where the docs show the placeholder. */
+function actualBody(body: string, documented: unknown): unknown {
+  const actual = JSON.parse(body) as Record<string, unknown>;
+  const shown = (documented as Record<string, unknown> | null)?.nextPageToken;
+  if (shown === PAGE_TOKEN_PLACEHOLDER && typeof actual.nextPageToken === 'string') {
+    actual.nextPageToken = PAGE_TOKEN_PLACEHOLDER;
+  }
+  return actual;
 }
 
 function documentedBody(name: string): { body: unknown; excerpt: boolean } | undefined {
@@ -59,9 +91,9 @@ describe('docs/api.md examples', () => {
     if (documented === undefined) {
       expect(response.body).toBe('');
     } else if (documented.excerpt) {
-      expect(JSON.parse(response.body)).toMatchObject(documented.body as object);
+      expect(actualBody(response.body, documented.body)).toMatchObject(documented.body as object);
     } else {
-      expect(JSON.parse(response.body)).toEqual(documented.body);
+      expect(actualBody(response.body, documented.body)).toEqual(documented.body);
     }
   });
 

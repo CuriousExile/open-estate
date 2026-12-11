@@ -260,17 +260,18 @@ Vary: Origin
       "lastRunId": "run-20261105-0300"
     }
   ],
-  "nextPageToken": "fake-test-only-page-token"
+  "nextPageToken": "<opaque page token>"
 }
 ```
 
-The next page uses the same query plus `pageToken`. This listing has no English translation, so it
+The next page uses the same query plus `pageToken`, where `PAGE_TOKEN` holds the `nextPageToken`
+from the response above (tokens are opaque, so the examples show a placeholder). This listing has no English translation, so it
 comes back in its original language (`deliveredLocale: "de"`). It is the last match, so there is no
 `nextPageToken`:
 
 ```sh request:search-page-2
 curl -sS -H "Accept-Language: en" \
-  "${API_URL}listings?city=Berlin&group=apartment&pageSize=1&pageToken=fake-test-only-page-token"
+  "${API_URL}listings?city=Berlin&group=apartment&pageSize=1&pageToken=${PAGE_TOKEN}"
 ```
 
 ```http head:search-page-2

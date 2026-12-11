@@ -12,7 +12,7 @@ import { captureEmf } from '../../core/test/observability/emf-capture';
 
 const REGION = 'eu-central-1';
 const SOURCE_IP = '198.51.100.77';
-const API_KEY = 'fake-test-only-api-usage-caller';
+const CALLER_CANARY = 'fake-test-only-api-usage-caller';
 const KEY_ID = 'key-usage-1';
 
 const ENV = {
@@ -79,7 +79,9 @@ function setup(mode: 'open' | 'api-keys', { rateLimited = false } = {}) {
           throw awsError('ConditionalCheckFailedException');
         }
         if (name === 'QueryCommand' && table === 'api-keys') {
-          return { Items: [{ keyId: KEY_ID, keyHash: hashApiKey(API_KEY), status: 'active' }] };
+          return {
+            Items: [{ keyId: KEY_ID, keyHash: hashApiKey(CALLER_CANARY), status: 'active' }],
+          };
         }
         if (name === 'QueryCommand' && table === 'listings') return { Items: items };
         if (name === 'QueryCommand') return { Items: [] };
@@ -99,7 +101,7 @@ function setup(mode: 'open' | 'api-keys', { rateLimited = false } = {}) {
 
 const request = (overrides: Partial<ListingsRequest> = {}): ListingsRequest => ({
   resource: '/listings',
-  headers: { Authorization: `Bearer ${API_KEY}`, 'X-Forwarded-For': SOURCE_IP },
+  headers: { Authorization: `Bearer ${CALLER_CANARY}`, 'X-Forwarded-For': SOURCE_IP },
   requestContext: { identity: { sourceIp: SOURCE_IP } },
   ...overrides,
 });
@@ -138,7 +140,7 @@ describe('usage line (Req 13.4)', () => {
     expect(written).toHaveLength(2);
     for (const line of written) {
       expect(line.endsWith('\n')).toBe(true);
-      for (const secret of [SOURCE_IP, API_KEY, KEY_ID, hashApiKey(API_KEY)]) {
+      for (const secret of [SOURCE_IP, CALLER_CANARY, KEY_ID, hashApiKey(CALLER_CANARY)]) {
         expect(line).not.toContain(secret);
       }
       // Only `usage.kind` and `usage.items[].{id, agencyId}`.

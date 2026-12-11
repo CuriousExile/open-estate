@@ -51,7 +51,7 @@ export function readDoc(name: string): string {
 
 /** Placeholders used in the doc's shell snippets. */
 export const DOC_API_URL = 'https://abc123defg.execute-api.eu-central-1.amazonaws.com/dev/';
-export const DOC_API_KEY = 'fake-test-only-docs-caller';
+export const DOC_CALLER = 'fake-test-only-docs-caller';
 
 export const DOC_TAXONOMY = assertValidTaxonomy(DEFAULT_TAXONOMY_CONFIG);
 /** Repository default `packages/frontend/public/i18n-config.json`. */
@@ -171,7 +171,7 @@ export function docReadModel(mode: AccessConfig['mode'] = 'open'): DocReadModel 
   const guard = createAccessGuard({
     config: new StaticAccessConfigSource({ mode, rateLimit: DOC_RATE_LIMIT }),
     apiKeys: new InMemoryApiKeyStore([
-      { keyId: 'k-7c1f0d2a', keyHash: hashApiKey(DOC_API_KEY), status: 'active' },
+      { keyId: 'k-7c1f0d2a', keyHash: hashApiKey(DOC_CALLER), status: 'active' },
     ]),
     counters: new InMemoryRateLimitCounterStore(),
     clock: () => DOC_NOW,
@@ -355,7 +355,7 @@ export function docApiHandler(model: DocReadModel): ListingsHandler {
   return withCors(async () => createCorsPolicy([DOC_FRONTEND_ORIGIN]), router);
 }
 
-export const DOC_VARS = { API_URL: DOC_API_URL, API_KEY: DOC_API_KEY } as const;
+export const DOC_VARS = { API_URL: DOC_API_URL, API_KEY: DOC_CALLER } as const;
 
 const STAGE_PATH = new URL(DOC_API_URL).pathname.replace(/\/$/, '');
 

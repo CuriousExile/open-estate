@@ -11,7 +11,7 @@ import { captureEmf } from '../../core/test/observability/emf-capture';
 
 const REGION = 'eu-central-1';
 const SOURCE_IP = '203.0.113.42';
-const API_KEY = 'fake-test-only-mcp-usage-caller';
+const CALLER_CANARY = 'fake-test-only-mcp-usage-caller';
 const KEY_ID = 'key-mcp-1';
 
 const ENV = {
@@ -71,7 +71,9 @@ function setup() {
         const { name } = command.constructor;
         const table = command.input.TableName;
         if (name === 'QueryCommand' && table === 'api-keys') {
-          return { Items: [{ keyId: KEY_ID, keyHash: hashApiKey(API_KEY), status: 'active' }] };
+          return {
+            Items: [{ keyId: KEY_ID, keyHash: hashApiKey(CALLER_CANARY), status: 'active' }],
+          };
         }
         if (name === 'QueryCommand' && table === 'listings') return { Items: [item] };
         if (name === 'QueryCommand') return { Items: [] };
@@ -93,7 +95,7 @@ const call = (name: string, args: Record<string, unknown>): McpRequest => ({
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
-    Authorization: `Bearer ${API_KEY}`,
+    Authorization: `Bearer ${CALLER_CANARY}`,
   },
   body: JSON.stringify({
     jsonrpc: '2.0',
@@ -121,7 +123,7 @@ describe('MCP usage line and RequestCount', () => {
       { usage: { kind: 'detail', items: [{ id: OWNED.id, agencyId: AGENCY }] } },
     ]);
     for (const line of written) {
-      for (const secret of [SOURCE_IP, API_KEY, KEY_ID, hashApiKey(API_KEY)]) {
+      for (const secret of [SOURCE_IP, CALLER_CANARY, KEY_ID, hashApiKey(CALLER_CANARY)]) {
         expect(line).not.toContain(secret);
       }
     }

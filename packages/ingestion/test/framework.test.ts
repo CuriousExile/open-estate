@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 
 const T0 = new Date('2026-11-05T10:00:00.000Z');
-const SECRET = 'fake-test-only-framework-canary';
+const LOG_CANARY = 'fake-test-only-framework-canary';
 
 const settingsSchema = z.strictObject({ table: z.string().min(1), batchSize: z.int().min(1) });
 type Settings = z.output<typeof settingsSchema>;
@@ -124,7 +124,7 @@ describe('ConnectorFramework.runConnector', () => {
   it('rejects invalid settings without initialize or run and logs paths, not values', async () => {
     const t = setup({ records: records('imported') });
     const summary = await t.framework.runConnector(
-      config({ settings: { table: '', batchSize: SECRET, password: SECRET } }),
+      config({ settings: { table: '', batchSize: LOG_CANARY, password: LOG_CANARY } }),
       { runId: 'run-2' },
     );
 
@@ -137,7 +137,7 @@ describe('ConnectorFramework.runConnector', () => {
       'settings.batchSize',
       'settings.table',
     ]);
-    expect(t.lines.join('\n')).not.toContain(SECRET);
+    expect(t.lines.join('\n')).not.toContain(LOG_CANARY);
   });
 
   it('rejects an unknown module', async () => {

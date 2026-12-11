@@ -20,8 +20,8 @@ import { createFakeSecrets } from './support/fake-secrets';
 jest.mock('pg', () => ({ Client: jest.fn() }));
 const MockClient = jest.mocked(Client);
 
-const DB_PASSWORD = 'fake-test-only-db-canary';
-const API_TOKEN = 'fake-test-only-api-canary';
+const DB_CANARY = 'fake-test-only-db-canary';
+const API_CANARY = 'fake-test-only-api-canary';
 const mapping = { fields: { id: 'ref' }, constants: { originalLocale: 'de' } };
 
 function run(entry: Record<string, unknown>, deps: Partial<DefaultRegistryDeps>) {
@@ -58,7 +58,7 @@ describe('relational-db connector with mocked pg', () => {
         host: 'db.internal',
         port: '6543',
         username: 'reader',
-        password: DB_PASSWORD,
+        password: DB_CANARY,
         dbname: 'estate',
       }),
     });
@@ -102,7 +102,7 @@ describe('relational-db connector with mocked pg', () => {
       host: 'db.internal',
       port: 6543,
       user: 'reader',
-      password: DB_PASSWORD,
+      password: DB_CANARY,
       database: 'estate',
       ssl: { rejectUnauthorized: true },
       connectionTimeoutMillis: 10_000,
@@ -134,7 +134,7 @@ describe('relational-db connector with mocked pg', () => {
     expect(pg.queries).not.toContain('COMMIT');
     expect(pg.client.end).toHaveBeenCalledTimes(1);
     expect(log).toContain('run failed');
-    expect(log).not.toContain(DB_PASSWORD);
+    expect(log).not.toContain(DB_CANARY);
   });
 
   it('fails initialize without secretRef and never opens a connection', async () => {
@@ -150,12 +150,12 @@ describe('relational-db connector with mocked pg', () => {
   it('reports an invalid secret by field names only', async () => {
     mockPg();
     const broken = createFakeSecrets({
-      'oe/db': JSON.stringify({ host: 'db.internal', password: DB_PASSWORD }),
+      'oe/db': JSON.stringify({ host: 'db.internal', password: DB_CANARY }),
     });
     const { summary, log } = await run(entry(), { secrets: broken });
     expect(summary).toMatchObject({ status: 'FAILURE' });
     expect(log).toMatch(/database secret is invalid \(fields: [^)]*username/);
-    expect(log).not.toContain(DB_PASSWORD);
+    expect(log).not.toContain(DB_CANARY);
     expect(MockClient).not.toHaveBeenCalled();
   });
 });
@@ -225,11 +225,11 @@ describe('external-api connector with mocked fetch', () => {
         pagination: pageNumber,
         secretHeader: { name: 'X-Api-Key' },
       }),
-      { externalApi: { fetch: api.fetch }, secrets: createFakeSecrets({ 'oe/api': API_TOKEN }) },
+      { externalApi: { fetch: api.fetch }, secrets: createFakeSecrets({ 'oe/api': API_CANARY }) },
     );
     expect(summary).toMatchObject({ outcome: 'COMPLETED', status: 'FAILURE', imported: 1 });
     expect(log).toContain('HTTP 503 from api.partner.example');
-    expect(log).not.toContain(API_TOKEN);
+    expect(log).not.toContain(API_CANARY);
   });
 
   it('fails the run when the response has no record array at recordsPath', async () => {
@@ -248,7 +248,7 @@ describe('external-api connector with mocked fetch', () => {
 
   it('rejects an Authorization header outside secretHeader before initialize', async () => {
     const fetch = jest.fn<ReturnType<FetchLike>, Parameters<FetchLike>>();
-    const { summary } = await run(entry({ headers: { authorization: `Bearer ${API_TOKEN}` } }), {
+    const { summary } = await run(entry({ headers: { authorization: `Bearer ${API_CANARY}` } }), {
       externalApi: { fetch },
     });
     expect(summary).toMatchObject({ outcome: 'CONFIG_REJECTED' });

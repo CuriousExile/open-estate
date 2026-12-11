@@ -16,7 +16,7 @@ import { exampleListing } from '../../../shared/test/arbitraries/listing';
 import { captureEmf } from './emf-capture';
 
 const CONTACT = { name: 'Erika Mustermann', phone: '+49 30 1234567', email: 'erika@example.org' };
-const SECRET_KEY = 'fake-test-only-log-canary';
+const LOG_CANARY = 'fake-test-only-log-canary';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -50,9 +50,9 @@ describe('redactLogValue (Req 18.2)', () => {
 
   it('redacts credential headers case-insensitively, also as multi-value headers', () => {
     const out = redactLogValue({
-      headers: { authorization: `Bearer ${SECRET_KEY}`, 'X-Api-Key': SECRET_KEY, Accept: '*/*' },
-      multiValueHeaders: { Authorization: [`Bearer ${SECRET_KEY}`], Cookie: ['s=1'] },
-      authorization: SECRET_KEY,
+      headers: { authorization: `Bearer ${LOG_CANARY}`, 'X-Api-Key': LOG_CANARY, Accept: '*/*' },
+      multiValueHeaders: { Authorization: [`Bearer ${LOG_CANARY}`], Cookie: ['s=1'] },
+      authorization: LOG_CANARY,
     });
 
     expect(out).toEqual({
@@ -65,7 +65,7 @@ describe('redactLogValue (Req 18.2)', () => {
   it('reduces errors to their name and cuts cycles without mutating the input', () => {
     const cyclic: Record<string, unknown> = { id: 'x' };
     cyclic['self'] = cyclic;
-    const input = { error: new TypeError(`bad ${SECRET_KEY}`), cyclic };
+    const input = { error: new TypeError(`bad ${LOG_CANARY}`), cyclic };
 
     expect(redactLogValue(input)).toEqual({
       error: { name: 'TypeError' },
@@ -100,21 +100,21 @@ describe('createLogger', () => {
     const listing = exampleListing('home-2', { contact: CONTACT });
     const event = {
       resource: '/listings',
-      headers: { Authorization: `Bearer ${SECRET_KEY}` },
-      multiValueHeaders: { authorization: [`Bearer ${SECRET_KEY}`] },
+      headers: { Authorization: `Bearer ${LOG_CANARY}` },
+      multiValueHeaders: { authorization: [`Bearer ${LOG_CANARY}`] },
     };
 
     logger.info('request', { event, listing });
     logger.error('request failed', {
-      error: new Error(`downstream ${SECRET_KEY}`),
+      error: new Error(`downstream ${LOG_CANARY}`),
       contact: CONTACT,
     });
-    logger.appendKeys({ authorization: SECRET_KEY });
+    logger.appendKeys({ authorization: LOG_CANARY });
     logger.warn('with persistent key');
 
     const output = lines.join('');
     expect(lines).toHaveLength(3);
-    for (const value of [...Object.values(CONTACT), SECRET_KEY]) {
+    for (const value of [...Object.values(CONTACT), LOG_CANARY]) {
       expect(output).not.toContain(value);
     }
     const [info, error] = lines.map((l) => JSON.parse(l) as Record<string, unknown>);

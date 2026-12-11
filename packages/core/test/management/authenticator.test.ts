@@ -13,7 +13,8 @@ import {
 
 const CREATED = '2026-01-01T00:00:00.000Z';
 const T0 = Date.parse('2026-03-01T12:00:00.000Z');
-const SECRET = 'fake_test_only_tail_with_underscore';
+/** The part of a machine credential after the key id; it contains an underscore on purpose. */
+const TAIL = 'fake_test_only_tail_with_underscore';
 
 const agency = (agencyId: string, state: AgencyRecord['state'] = 'ACTIVE'): AgencyRecord => ({
   agencyId,
@@ -43,7 +44,7 @@ const machine = (
   keyId,
   agencyId: 'a1',
   label: `Key ${keyId}`,
-  keyHash: hashMachineSecret(SECRET),
+  keyHash: hashMachineSecret(TAIL),
   permissions: ['listing:read', 'listing:write'],
   createdBy: 'u-admin',
   createdAt: CREATED,
@@ -188,7 +189,7 @@ describe('CachingAuthenticator', () => {
   describe('machine accesses (Req 3.4–3.6)', () => {
     it('authenticates with exactly the stored permissions and agency (Req 3.4)', async () => {
       const { authenticator } = setup();
-      expect(await authenticator.authenticate(`Bearer oem_k1_${SECRET}`)).toEqual({
+      expect(await authenticator.authenticate(`Bearer oem_k1_${TAIL}`)).toEqual({
         ok: true,
         value: {
           kind: 'machine',
@@ -202,10 +203,10 @@ describe('CachingAuthenticator', () => {
 
     it.each([
       ['wrong secret', 'oem_k1_wrong'],
-      ['unknown key', `oem_k-unknown_${SECRET}`],
-      ['revoked key', `oem_k-revoked_${SECRET}`],
+      ['unknown key', `oem_k-unknown_${TAIL}`],
+      ['revoked key', `oem_k-revoked_${TAIL}`],
       ['missing secret', 'oem_k1_'],
-      ['missing key id', `oem__${SECRET}`],
+      ['missing key id', `oem__${TAIL}`],
       ['no separator', 'oem_k1'],
       ['expired key with wrong secret', 'oem_k-expired_wrong'],
     ])('rejects a %s with AUTH_INVALID', async (_case, credential) => {
@@ -218,40 +219,38 @@ describe('CachingAuthenticator', () => {
     it('rejects a key with a malformed stored hash', async () => {
       const { authenticator, machineAccesses } = setup();
       await machineAccesses.create(machine('k-badhash', { keyHash: 'not-hex' }));
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-badhash_${SECRET}`))).toBe(
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-badhash_${TAIL}`))).toBe(
         'AUTH_INVALID',
       );
     });
 
     it('marks expiry with MACHINE_ACCESS_EXPIRED from expiresAt on (Req 3.6)', async () => {
       const { authenticator, advance } = setup();
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-expired_${SECRET}`))).toBe(
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-expired_${TAIL}`))).toBe(
         'MACHINE_ACCESS_EXPIRED',
       );
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-future_${SECRET}`))).toBe(
-        'OK',
-      );
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-future_${TAIL}`))).toBe('OK');
       advance(1);
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-future_${SECRET}`))).toBe(
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-future_${TAIL}`))).toBe(
         'MACHINE_ACCESS_EXPIRED',
       );
     });
 
     it('rejects keys of a suspended agency with AGENCY_SUSPENDED (Req 1.8)', async () => {
       const { authenticator } = setup();
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-suspended_${SECRET}`))).toBe(
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k-suspended_${TAIL}`))).toBe(
         'AGENCY_SUSPENDED',
       );
     });
 
     it('applies a revocation within 60 s (Req 3.5)', async () => {
       const { authenticator, machineAccesses, advance } = setup();
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${SECRET}`))).toBe('OK');
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${TAIL}`))).toBe('OK');
       await machineAccesses.revoke('k1', new Date(T0).toISOString());
       advance(59_999);
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${SECRET}`))).toBe('OK');
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${TAIL}`))).toBe('OK');
       advance(1);
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${SECRET}`))).toBe(
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${TAIL}`))).toBe(
         'AUTH_INVALID',
       );
     });
@@ -260,14 +259,14 @@ describe('CachingAuthenticator', () => {
       const { authenticator, machineAccesses, advance } = setup();
       const touch = jest.spyOn(machineAccesses, 'touchLastUsed');
 
-      await authenticator.authenticate(`Bearer oem_k1_${SECRET}`);
+      await authenticator.authenticate(`Bearer oem_k1_${TAIL}`);
       expect((await machineAccesses.get('k1'))?.lastUsedAt).toBe(new Date(T0).toISOString());
       advance(30_000);
-      await authenticator.authenticate(`Bearer oem_k1_${SECRET}`);
+      await authenticator.authenticate(`Bearer oem_k1_${TAIL}`);
       expect(touch).toHaveBeenCalledTimes(1);
 
       advance(30_000);
-      await authenticator.authenticate(`Bearer oem_k1_${SECRET}`);
+      await authenticator.authenticate(`Bearer oem_k1_${TAIL}`);
       expect(touch).toHaveBeenCalledTimes(2);
       expect((await machineAccesses.get('k1'))?.lastUsedAt).toBe(
         new Date(T0 + 60_000).toISOString(),
@@ -278,14 +277,14 @@ describe('CachingAuthenticator', () => {
       const { authenticator, machineAccesses } = setup();
       const touch = jest.spyOn(machineAccesses, 'touchLastUsed');
       await authenticator.authenticate('Bearer oem_k1_wrong');
-      await authenticator.authenticate(`Bearer oem_k-suspended_${SECRET}`);
+      await authenticator.authenticate(`Bearer oem_k-suspended_${TAIL}`);
       expect(touch).not.toHaveBeenCalled();
     });
 
     it('still authenticates when the lastUsedAt write fails', async () => {
       const { authenticator, machineAccesses } = setup();
       jest.spyOn(machineAccesses, 'touchLastUsed').mockRejectedValue(new Error('throttled'));
-      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${SECRET}`))).toBe('OK');
+      expect(errorCode(await authenticator.authenticate(`Bearer oem_k1_${TAIL}`))).toBe('OK');
     });
   });
 });
